@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智慧物流仓储UHF RFID出入库与快速盘点管理系统</title>
+<style>
+  :root {
+    --primary: #165DFF;
+    --primary-light: #E8F3FF;
+    --success: #00B42A;
+    --warning: #FF7D00;
+    --danger: #F53F3F;
+    --bg: #F2F3F5;
+    --card: #FFFFFF;
+    --text: #1D2129;
+    --text-sub: #4E5969;
+    --border: #E5E6EB;
+    --sidebar-bg: #001529;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+  body { display: flex; min-height: 100vh; background: var(--bg); color: var(--text); }
+
+  /* 左侧导航 */
+  .sidebar {
+    width: 240px; background: var(--sidebar-bg); color: #fff; display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .logo-box {
+    padding: 20px 18px; border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .logo-box h1 { font-size: 16px; font-weight: 600; line-height: 1.4; color: #fff; }
+  .logo-box span { font-size: 12px; color: #86909C; display: block; margin-top: 4px; }
+  .nav-list { list-style: none; padding: 12px 0; flex: 1; }
+  .nav-item {
+    padding: 14px 20px; cursor: pointer; display: flex; align-items: center; gap: 10px;
+    font-size: 14px; color: #C9CDD4; transition: all 0.2s; border-left: 3px solid transparent;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.08); color: #fff; }
+  .nav-item.active { background: #165DFF; color: #fff; border-left-color: #6AA1FF; font-weight: 500; }
+  .sidebar-footer { padding: 16px; font-size: 12px; color: #86909C; border-top: 1px solid rgba(255,255,255,0.08); line-height: 1.6; }
+
+  /* 主体区域 */
+  .main-wrapper { flex: 1; display: flex; flex-direction: column; overflow-x: hidden; }
+  .topbar {
+    height: 60px; background: var(--card); border-bottom: 1px solid var(--border);
+    padding: 0 24px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .topbar-title { font-size: 16px; font-weight: 600; }
+  .status-pills { display: flex; gap: 12px; align-items: center; font-size: 13px; }
+  .pill {
+    padding: 4px 12px; border-radius: 20px; background: var(--primary-light); color: var(--primary);
+    display: flex; align-items: center; gap: 6px; font-weight: 500;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); display: inline-block; animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  .content { padding: 20px 24px; flex: 1; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* 卡片与网格 */
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .card {
+    background: var(--card); border-radius: 8px; padding: 20px; border: 1px solid var(--border);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+  }
+  .card-header {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;
+    padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+  .card-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .kpi-label { font-size: 13px; color: var(--text-sub); }
+  .kpi-val { font-size: 28px; font-weight: 700; margin: 8px 0 4px; color: var(--text); }
+  .kpi-sub { font-size: 12px; color: var(--success); }
+
+  /* 按钮与表单 */
+  .btn {
+    padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px;
+    font-weight: 500; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: #0E42D2; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-warning { background: var(--warning); color: #fff; }
+  .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+  select, input {
+    padding: 7px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; outline: none;
+  }
+  select:focus, input:focus { border-color: var(--primary); }
+
+  /* 柱状图 */
+  .chart-bars { display: flex; align-items: flex-end; justify-content: space-around; height: 190px; padding-top: 20px; border-bottom: 1px solid var(--border); }
+  .bar-group { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 11%; }
+  .bar-pair { display: flex; align-items: flex-end; gap: 4px; height: 145px; }
+  .bar { width: 16px; border-radius: 4px 4px 0 0; transition: height 0.5s; }
+  .bar.in { background: var(--primary); }
+  .bar.out { background: #36CFC9; }
+  .bar-day { font-size: 12px; color: var(--text-sub); }
+
+  /* 通道门动画舞台 */
+  .gate-stage {
+    background: linear-gradient(180deg, #F7F9FC 0%, #EDF2FA 100%);
+    border: 1px dashed #BEDAFF; border-radius: 8px; padding: 20px; position: relative;
+    height: 290px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .gate-arch {
+    position: absolute; left: 50%; top: 24px; transform: translateX(-50%);
+    width: 170px; height: 220px; border: 6px solid #1D2129; border-bottom: none; border-radius: 8px 8px 0 0;
+    display: flex; justify-content: space-between; padding: 10px;
+  }
+  .antenna-pad {
+    width: 18px; height: 70px; background: var(--primary); border-radius: 4px; margin-top: 35px;
+    box-shadow: 0 0 0 rgba(22,93,255,0.4);
+  }
+  .gate-arch.scanning .antenna-pad {
+    background: var(--warning); box-shadow: 0 0 18px rgba(255,125,0,0.85);
+  }
+  .rf-wave {
+    position: absolute; left: 50%; top: 115px; transform: translate(-50%, -50%);
+    width: 60px; height: 60px; border-radius: 50%; border: 2px solid var(--primary);
+    opacity: 0; pointer-events: none;
+  }
+  .gate-arch.scanning ~ .rf-wave { animation: waveExpand 1.1s infinite; }
+  @keyframes waveExpand {
+    0% { width: 50px; height: 50px; opacity: 0.9; }
+    100% { width: 250px; height: 250px; opacity: 0; }
+  }
+  .pallet-cart {
+    position: absolute; bottom: 26px; left: -140px; width: 130px; background: #FF9A2E;
+    border: 2px solid #D25F00; border-radius: 6px; padding: 8px; color: #fff; text-align: center;
+    font-size: 12px; font-weight: 600; transition: left 2.4s ease-in-out; z-index: 3;
+  }
+  .pallet-cart.passing { left: calc(100% + 20px); }
+  .conveyor { height: 10px; background: #86909C; border-radius: 4px; margin-top: auto; }
+
+  /* 表格与标签 */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: #F7F8FA; color: var(--text-sub); font-weight: 600; }
+  .badge { padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+  .badge-ok { background: #E8FFEA; color: var(--success); }
+  .badge-err { background: #FFECE8; color: var(--danger); }
+  .badge-warn { background: #FFF7E8; color: var(--warning); }
+
+  /* 手持机网格 */
+  .shelf-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .shelf-item {
+    border: 1px solid var(--border); border-radius: 6px; padding: 10px; background: #FAFAFA;
+    transition: all 0.25s; font-size: 12px;
+  }
+  .shelf-item.read-ok { border-color: var(--success); background: #F2FFF5; }
+  .shelf-item.read-diff { border-color: var(--danger); background: #FFF2F0; }
+
+  /* 架构交互图 */
+  .arch-flow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 16px 0; flex-wrap: wrap; }
+  .arch-node {
+    flex: 1; min-width: 140px; border: 2px solid var(--border); border-radius: 8px; padding: 16px 12px;
+    text-align: center; cursor: pointer; background: #fff; transition: 0.2s;
+  }
+  .arch-node:hover, .arch-node.selected { border-color: var(--primary); background: var(--primary-light); }
+  .arch-node h4 { font-size: 14px; margin-bottom: 6px; color: var(--primary); }
+  .arch-node p { font-size: 12px; color: var(--text-sub); }
+  .arch-arrow { font-size: 20px; color: var(--primary); font-weight: bold; }
+  .principle-detail {
+    background: #F7F8FA; border-left: 4px solid var(--primary); padding: 16px; border-radius: 4px;
+    font-size: 14px; line-height: 1.8; color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<!-- 左侧导航栏 -->
+<aside class="sidebar">
+  <div class="logo-box">
+    <h1>智慧仓储 UHF RFID<br>出入库与盘点管理系统</h1>
+    <span>课程号：ZB6502007 课程模拟设计</span>
+  </div>
+  <ul class="nav-list">
+    <li class="nav-item active" onclick="switchPage('dashboard', this)">📊 系统首页（运营总览）</li>
+    <li class="nav-item" onclick="switchPage('gate', this)">🚪 RFID通道门出入库模拟</li>
+    <li class="nav-item" onclick="switchPage('handheld', this)">📱 手持机移动快速盘点</li>
+    <li class="nav-item" onclick="switchPage('tag', this)">🏷️ 标签初始化与技术原理</li>
+  </ul>
+  <div class="sidebar-footer">
+    工作频段：UHF 920~925MHz<br>
+    空中协议：ISO/IEC 18000-6C<br>
+    耦合方式：电磁反向散射耦合
+  </div>
+</aside>
+
+<!-- 主体内容区 -->
+<div class="main-wrapper">
+  <header class="topbar">
+    <div class="topbar-title" id="pageTitle">系统首页 — 智慧仓储运营数据总览看板</div>
+    <div class="status-pills">
+      <span class="pill"><span class="dot"></span>1号UHF通道门在线</span>
+      <span class="pill"><span class="dot"></span>中间件过滤服务正常</span>
+    </div>
+  </header>
+
+  <main class="content">
+    <!-- 页面1：系统首页 -->
+    <section id="page-dashboard" class="page active">
+      <div class="grid-4">
+        <div class="card">
+          <div class="kpi-label">今日累计入库货物（箱）</div>
+          <div class="kpi-val" id="kpiIn">1,280</div>
+          <div class="kpi-sub">↑ 较昨日提升 14.2%（群读秒级核验）</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">今日累计出库货物（箱）</div>
+          <div class="kpi-val" id="kpiOut">960</div>
+          <div class="kpi-sub">↑ 平均单托盘通行耗时 1.8 秒</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">当前在库库存准确率</div>
+          <div class="kpi-val">99.98%</div>
+          <div class="kpi-sub">✓ 远高于传统人工条码 96.5%</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">中间件今日去重过滤次数</div>
+          <div class="kpi-val" id="kpiFilter">18,420</div>
+          <div class="kpi-sub">✓ 有效剔除重复回波与串读干扰</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">近7日仓储出入库吞吐量统计（单位：箱）</span>
+            <span style="font-size:12px;color:#4E5969;">蓝色：入库量 | 青色：出库量</span>
+          </div>
+          <div class="chart-bars" id="weeklyChart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">通道门最新业务核销动态</span>
+            <button class="btn btn-outline" onclick="switchPage('gate', document.querySelectorAll('.nav-item')[1])">前往通道门模拟 →</button>
+          </div>
+          <table>
+            <thead>
+              <tr><th>时间</th><th>业务类型</th><th>托盘编号</th><th>识别数量</th><th>校验状态</th></tr>
+            </thead>
+            <tbody id="recentLogs">
+              <tr><td>10:15:22</td><td>采购入库</td><td>PLT-2026-081</td><td>20 箱</td><td><span class="badge badge-ok">核验放行</span></td></tr>
+              <tr><td>10:28:40</td><td>波次出库</td><td>PLT-2026-082</td><td>20 箱</td><td><span class="badge badge-ok">核验放行</span></td></tr>
+              <tr><td>11:04:11</td><td>波次出库</td><td>PLT-2026-083</td><td>19 箱</td><td><span class="badge badge-err">错发告警</span></td></tr>
+              <tr><td>11:32:05</td><td>采购入库</td><td>PLT-2026-084</td><td>20 箱</td><td><span class="badge badge-ok">核验放行</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 页面2：RFID通道门出入库模拟 -->
+    <section id="page-gate" class="page">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">UHF RFID通道门射频识读物理仿真</span>
+            <div style="display:flex;gap:8px;">
+              <select id="gateMode">
+                <option value="IN">采购入库模式（20箱标准托盘）</option>
+                <option value="OUT">波次出库模式（20箱标准托盘）</option>
+                <option value="ERR">异常模拟（混入1箱未授权串货）</option>
+              </select>
+              <button class="btn btn-primary" onclick="runGateSimulation()">▶ 模拟托盘通过通道门</button>
+            </div>
+          </div>
+
+          <div class="gate-stage">
+            <div style="font-size:12px;color:#4E5969;display:flex;justify-content:space-between;">
+              <span>固定式读写器：Impinj R420（4端口）</span>
+              <span>天线配置：双侧圆极化阵列天线（增益 9dBi）</span>
+            </div>
+            <div class="gate-arch" id="gateArch">
+              <div class="antenna-pad" title="左侧发射/接收天线"></div>
+              <div class="antenna-pad" title="右侧发射/接收天线"></div>
+            </div>
+            <div class="rf-wave"></div>
+            <div class="pallet-cart" id="palletCart">📦 托盘货物（20件UHF无源标签）</div>
+            <div class="conveyor"></div>
+          </div>
+
+          <div style="margin-top:14px;font-size:13px;color:#4E5969;line-height:1.7;" id="gateStepTip">
+            操作提示：选择入库或出库模式后，点击右上角 <b>“模拟托盘通过通道门”</b>，观察射频波束覆盖、ALOHA防碰撞群读与中间件去重过滤全过程。
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">中间件数据过滤与后台WMS核验结果</span>
+            <span class="badge badge-warn" id="gateResultBadge">等待托盘进入射频场...</span>
+          </div>
+          <div style="display:flex;gap:16px;margin-bottom:12px;font-size:13px;background:#F7F8FA;padding:10px;border-radius:6px;">
+            <span>原始天线捕获次数：<b id="rawReads">0</b> 次</span>
+            <span>中间件去重后标签：<b id="uniqueTags">0</b> 个</span>
+            <span>识别耗时：<b id="readTime">0</b> ms</span>
+          </div>
+          <div style="max-height:275px;overflow-y:auto;">
+            <table>
+              <thead>
+                <tr><th>序号</th><th>EPC电子标签编码</th><th>商品名称</th><th>信号强度</th><th>校验结果</th></tr>
+              </thead>
+              <tbody id="gateTagTable">
+                <tr><td colspan="5" style="text-align:center;color:#86909C;">暂无识别数据，请点击左侧按钮启动模拟</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 页面3：手持机移动快速盘点 -->
+    <section id="page-handheld" class="page">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">UHF手持盘点终端 — A区高架立体库快速群读盘点</span>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <span style="font-size:13px;color:#4E5969;" id="invSummary">账面应有：12 种商品（共 240 箱）</span>
+            <button class="btn btn-success" onclick="runInventory(false)">📡 启动一键群读盘点</button>
+            <button class="btn btn-warning" onclick="runInventory(true)">⚠️ 模拟漏扫/盘亏异常</button>
+          </div>
+        </div>
+        <div class="shelf-grid" id="shelfGrid"></div>
+      </div>
+    </section>
+
+    <!-- 页面4：电子标签管理与技术原理 -->
+    <section id="page-tag" class="page">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">新货物 UHF 电子标签初始化写入（发卡器模拟）</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div>
+              <label style="font-size:13px;display:block;margin-bottom:4px;">商品名称与规格：</label>
+              <input type="text" id="newGoodsName" value="智能恒温物流周转箱（标准型）" style="width:100%;">
+            </div>
+            <div>
+              <label style="font-size:13px;display:block;margin-bottom:4px;">分配库位编号：</label>
+              <input type="text" id="newGoodsLoc" value="A02-03-01" style="width:100%;">
+            </div>
+            <div>
+              <button class="btn btn-primary" onclick="writeNewTag()">✍️ 写入EPC编码并绑定标签</button>
+            </div>
+            <div id="writeLog" style="font-size:13px;color:#00B42A;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">RFID系统核心组件与工作原理解析（点击节点查看）</span>
+          </div>
+          <div class="arch-flow">
+            <div class="arch-node selected" onclick="showPrinciple(0, this)">
+              <h4>1. 电子标签</h4>
+              <p>UHF无源抗金属/纸箱标签</p>
+            </div>
+            <div class="arch-arrow">⇄</div>
+            <div class="arch-node" onclick="showPrinciple(1, this)">
+              <h4>2. 天线与读写器</h4>
+              <p>920~925MHz 射频收发</p>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-node" onclick="showPrinciple(2, this)">
+              <h4>3. RFID中间件</h4>
+              <p>数据滤波、去重与聚合</p>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-node" onclick="showPrinciple(3, this)">
+              <h4>4. 后台WMS系统</h4>
+              <p>订单核销与库存看板</p>
+            </div>
+          </div>
+          <div class="principle-detail" id="principleText">
+            <b>电子标签（Tag）：</b>粘贴于货物外箱与托盘，内部微芯片存储全球唯一的96位EPC编码。当进入读写器射频场时，依靠<b>电磁反向散射耦合原理</b>从射频波中获取能量唤醒芯片，并通过改变天线阻抗将EPC数据反射回读写器，无需内置电池。
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  // 页面切换
+  const titles = {
+    dashboard: '系统首页 — 智慧仓储运营数据总览看板',
+    gate: 'RFID通道门出入库模拟 — 批量自动识别与数据交互',
+    handheld: '手持机移动快速盘点 — 货架商品秒级群读核验',
+    tag: '电子标签初始化与RFID系统工作原理解析'
+  };
+  function switchPage(pageId, el) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + pageId).classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    if (el) el.classList.add('active');
+    document.getElementById('pageTitle').innerText = titles[pageId];
+  }
+
+  // 初始化近7日吞吐量柱状图
+  const weekData = [
+    { day: '周一', inVal: 980, outVal: 840 },
+    { day: '周二', inVal: 1120, outVal: 950 },
+    { day: '周三', inVal: 1050, outVal: 1010 },
+    { day: '周四', inVal: 1340, outVal: 1180 },
+    { day: '周五', inVal: 1410, outVal: 1290 },
+    { day: '周六', inVal: 890, outVal: 920 },
+    { day: '今日', inVal: 1280, outVal: 960 }
+  ];
+  const chartBox = document.getElementById('weeklyChart');
+  weekData.forEach(d => {
+    const hIn = Math.round((d.inVal / 1500) * 135);
+    const hOut = Math.round((d.outVal / 1500) * 135);
+    chartBox.innerHTML += `
+      <div class="bar-group">
+        <div class="bar-pair">
+          <div class="bar in" style="height:${hIn}px" title="入库：${d.inVal}箱"></div>
+          <div class="bar out" style="height:${hOut}px" title="出库：${d.outVal}箱"></div>
+        </div>
+        <span class="bar-day">${d.day}</span>
+      </div>`;
+  });
+
+  // 通道门出入库模拟
+  let inTotal = 1280, outTotal = 960, filterTotal = 18420;
+  const sampleGoods = ['桂林米粉礼盒装', '玉林牛巴特产箱', '有机山茶油整箱', '百香果浓缩原浆', '富硒丝苗米10kg'];
+
+  function runGateSimulation() {
+    const mode = document.getElementById('gateMode').value;
+    const arch = document.getElementById('gateArch');
+    const cart = document.getElementById('palletCart');
+    const badge = document.getElementById('gateResultBadge');
+    const tbody = document.getElementById('gateTagTable');
+
+    // 重置动画
+    cart.classList.remove('passing');
+    void cart.offsetWidth;
+    arch.classList.add('scanning');
+    cart.classList.add('passing');
+    badge.className = 'badge badge-warn';
+    badge.innerText = '射频场激活，正在执行ALOHA防碰撞群读...';
+
+    setTimeout(() => {
+      arch.classList.remove('scanning');
+      const count = 20;
+      const rawCount = Math.floor(Math.random() * 40) + 145;
+      const costMs = Math.floor(Math.random() * 120) + 280;
+
+      document.getElementById('rawReads').innerText = rawCount;
+      document.getElementById('uniqueTags').innerText = count;
+      document.getElementById('readTime').innerText = costMs;
+
+      filterTotal += (rawCount - count);
+      document.getElementById('kpiFilter').innerText = filterTotal.toLocaleString();
+
+      let rowsHtml = '';
+      for (let i = 1; i <= count; i++) {
+        const isErr = (mode === 'ERR' && i === 20);
+        const epc = isErr
+          ? 'E280-1170-2000-0209-9999-ERR1'
+          : `E280-1170-2000-0209-${String(1000 + i).padStart(4, '0')}`;
+        const gName = isErr ? '未知跨区串货箱（未在当前出库单）' : sampleGoods[i % sampleGoods.length];
+        const rssi = `-${Math.floor(Math.random() * 14 + 42)} dBm`;
+        const statusHtml = isErr
+          ? '<span class="badge badge-err">未匹配订单·拦截</span>'
+          : '<span class="badge badge-ok">校验通过</span>';
+        rowsHtml += `<tr><td>${i}</td><td style="font-family:monospace;">${epc}</td><td>${gName}</td><td>${rssi}</td><td>${statusHtml}</td></tr>`;
+      }
+      tbody.innerHTML = rowsHtml;
+
+      const nowStr = new Date().toTimeString().slice(0, 8);
+      const logBody = document.getElementById('recentLogs');
+      if (mode === 'ERR') {
+        badge.className = 'badge badge-err';
+        badge.innerText = '告警：发现1件异常串货标签，闸机已拦截！';
+        logBody.insertAdjacentHTML('afterbegin', `<tr><td>${nowStr}</td><td>异常校验</td><td>PLT-2026-085</td><td>20 箱</td><td><span class="badge badge-err">串货告警</span></td></tr>`);
+      } else {
+        badge.className = 'badge badge-ok';
+        badge.innerText = mode === 'IN' ? '入库核销成功：20件标签全部入账！' : '出库核销成功：20件标签准予放行！';
+        if (mode === 'IN') {
+          inTotal += 20;
+          document.getElementById('kpiIn').innerText = inTotal.toLocaleString();
+        } else {
+          outTotal += 20;
+          document.getElementById('kpiOut').innerText = outTotal.toLocaleString();
+        }
+        logBody.insertAdjacentHTML('afterbegin', `<tr><td>${nowStr}</td><td>${mode === 'IN' ? '采购入库' : '波次出库'}</td><td>PLT-2026-085</td><td>20 箱</td><td><span class="badge badge-ok">核验放行</span></td></tr>`);
+      }
+    }, 1500);
+  }
+
+  // 手持机快速盘点初始化
+  const shelfItems = Array.from({ length: 12 }, (_, idx) => ({
+    loc: `A01-0${Math.floor(idx / 4) + 1}-0${(idx % 4) + 1}`,
+    name: sampleGoods[idx % sampleGoods.length],
+    bookQty: 20
+  }));
+
+  function renderShelves(scanned, hasDiff) {
+    const grid = document.getElementById('shelfGrid');
+    grid.innerHTML = '';
+    shelfItems.forEach((item, i) => {
+      const actualQty = (scanned && hasDiff && i === 5) ? 18 : 20;
+      const cls = !scanned ? '' : (actualQty === item.bookQty ? 'read-ok' : 'read-diff');
+      const tip = !scanned ? '待扫描' : (actualQty === item.bookQty ? '✓ 账实相符 (20/20)' : '✗ 盘亏2箱 (18/20)');
+      grid.innerHTML += `
+        <div class="shelf-item ${cls}">
+          <div style="font-weight:600;color:#1D2129;">库位：${item.loc}</div>
+          <div style="margin:4px 0;color:#4E5969;">${item.name}</div>
+          <div>账面数量：${item.bookQty} 箱</div>
+          <div style="margin-top:4px;font-weight:600;color:${actualQty < 20 ? '#F53F3F' : '#00B42A'}">${tip}</div>
+        </div>`;
+    });
+  }
+  renderShelves(false, false);
+
+  function runInventory(hasDiff) {
+    document.getElementById('invSummary').innerText = '手持终端正在群读扫描中...';
+    setTimeout(() => {
+      renderShelves(true, hasDiff);
+      document.getElementById('invSummary').innerText = hasDiff
+        ? '盘点完成（耗时 1.4s）：实盘 238 箱，库位 A01-02-02 盘亏 2 箱！'
+        : '盘点完成（耗时 1.2s）：账面 240 箱，实盘 240 箱，准确率 100%！';
+    }, 800);
+  }
+
+  // 发卡写入模拟
+  function writeNewTag() {
+    const name = document.getElementById('newGoodsName').value.trim();
+    const loc = document.getElementById('newGoodsLoc').value.trim();
+    if (!name || !loc) return;
+    const randHex = Math.floor(1000 + Math.random() * 9000);
+    document.getElementById('writeLog').innerText =
+      `✓ 写入成功！已向UHF标签写入EPC编码 [E280-1170-2026-${randHex}]，绑定货物“${name}”（库位：${loc}）。`;
+  }
+
+  // 原理切换
+  const principles = [
+    '<b>电子标签（Tag）：</b>粘贴于货物外箱与托盘，内部微芯片存储全球唯一的96位EPC编码。当进入读写器射频场时，依靠<b>电磁反向散射耦合原理</b>从射频波中获取能量唤醒芯片，并通过改变天线阻抗将EPC数据反射回读写器，无需内置电池。',
+    '<b>天线与读写器（Antenna & Reader）：</b>选用920~925MHz特高频（UHF）频段与圆极化天线，读取距离达3~8米。读写器完成指令编码调制（ASK）与回波解调，内置<b>ALOHA防碰撞算法</b>解决整托盘多标签并发响应冲突，并通过CRC循环冗余校验保证数据完整。',
+    '<b>RFID中间件（Middleware）：</b>部署于边缘工控节点，对读写器每秒采集到的上百条原始射频数据流进行平滑滤波、重复标签去重剔除与无效串读过滤，将纯净的EPC事件封装为标准数据接口传给后台业务系统。',
+    '<b>后台WMS管理系统：</b>接收中间件推送的业务事件，自动与数据库中的采购入库单、波次出库单及库存台账进行比对核销，实现异常串货声光拦截与仓储运营数据的实时可视化展示。'
+  ];
+  function showPrinciple(idx, el) {
+    document.querySelectorAll('.arch-node').forEach(n => n.classList.remove('selected'));
+    el.classList.add('selected');
+    document.getElementById('principleText').innerHTML = principles[idx];
+  }
+</script>
+</body>
+</html>
